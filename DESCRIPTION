@@ -92,6 +92,7 @@ Collate:
     'readMapsGrid.R'
     'readMapsRates.R'
     'readMapsSamples.R'
+    'resistanceBetween.R'
     'setCosts.R'
     'setDistCosts.R'
     'setEdges.R'
