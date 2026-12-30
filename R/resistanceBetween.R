@@ -12,9 +12,12 @@ NULL
 #'   nodes: each additional route makes them closer. It can be applied to both
 #'   gGraph and gData objects.
 #' @param x A [`gGraph`] or [`gData`] object.
-#' @param from A character vector of node IDs.
+#' @param from A character vector of node IDs, or a list of such vectors to
+#'   compute distances between groups of nodes (e.g. all nodes of a polygon), see
+#'   details.
 #' @param to A character vector of node IDs. If missing, or identical to
-#'   `from`, distances are computed between all pairs of nodes in `from`.
+#'   `from`, distances are computed between all pairs of nodes in `from`. Not
+#'   used when `from` is a list.
 #' @param ... Additional arguments passed to other methods (currently not used).
 #' @return
 #'   - if `to` is missing or identical to `from` (and has more than one node),
@@ -23,14 +26,24 @@ NULL
 #'     method, which uses all locations of `x`, labelled by the row names of
 #'     their coordinates, in the order of [getData()] (locations on the same
 #'     node are at distance 0);
+#'   - if `from` is a list, a [`dist`] object of the distances between all pairs
+#'     of groups, labelled by the names of the list;
 #'   - otherwise, a `length(from) x length(to)` matrix, with node IDs as row
 #'     and column names.
 #' @details The distances are computed from the graph Laplacian, with one
 #'   conductance (1 / cost) per edge. One node is grounded (its row and column
 #'   are dropped), the remaining system is factorised once with a sparse
-#'   Cholesky decomposition, and solved for the requested nodes only. This keeps
-#'   the computation fast on large graphs, but the memory used grows with the
-#'   number of nodes of the graph times the number of requested nodes.
+#'   Cholesky decomposition, and solved for the requested nodes only, in blocks.
+#'   This keeps the computation fast on large graphs; the memory used grows with
+#'   the square of the number of requested nodes, not with the size of the graph.
+#'
+#'   If `from` is a list, the current enters evenly through all nodes of one
+#'   group and leaves evenly through all nodes of the other. The distance is the
+#'   average resistance between the nodes of the two groups, minus half of the
+#'   average resistance within each group. Groups can overlap, groups with the
+#'   same nodes are at distance 0, and groups of one node give the usual
+#'   resistance distance. The system is solved once per group and not once per
+#'   node, so large groups are not a problem.
 #'
 #'   Graphs without costs are treated as having a cost of 1 on every edge.
 #'   Costs must be positive, finite and the same in both directions of an edge
@@ -69,6 +82,9 @@ NULL
 #'
 #' ## between two sets of nodes of a gGraph
 #' resistanceBetween(worldgraph.40k, from = c("26898", "11652"), to = "24988")
+#'
+#' ## between groups of nodes
+#' resistanceBetween(worldgraph.40k, from = list(a = c("26898", "11652"), b = "24988"))
 #' @export
 setGeneric("resistanceBetween", function(x, ...) {
   standardGeneric("resistanceBetween")
@@ -84,15 +100,28 @@ setGeneric("resistanceBetween", function(x, ...) {
 setMethod("resistanceBetween", "gGraph", function(x, from, to) {
   ## some checks ##
   if (!is.gGraph(x)) stop("x is not a valid gGraph object")
-  if (missing(to)) {
-    to <- from
-  }
-  if (length(from) == 0 || length(to) == 0) {
-    stop("`from` and `to` must be non-empty.")
-  }
-  from <- as.character(from)
-  to <- as.character(to)
   allNodes <- getNodes(x)
+  byGroup <- is.list(from)
+  if (byGroup) {
+    if (!missing(to)) stop("`to` is not used when `from` is a list of groups.")
+    if (length(from) < 2 || any(lengths(from) == 0)) {
+      stop("`from` must hold at least two groups, each with at least one node.")
+    }
+    groups <- lapply(from, function(e) unique(as.character(e)))
+    from <- to <- unique(unlist(groups, use.names = FALSE))
+  } else {
+    if (missing(to)) {
+      to <- from
+    }
+    if (length(from) == 0 || length(to) == 0) {
+      stop("`from` and `to` must be non-empty.")
+    }
+    from <- as.character(from)
+    to <- as.character(to)
+    ## each node is a group of its own
+    groups <- as.list(unique(c(from, to)))
+    names(groups) <- unlist(groups)
+  }
   if (!all(from %in% allNodes)) stop("Some starting nodes are not in x.")
   if (!all(to %in% allNodes)) stop("Some ending nodes are not in x.")
   if (!areConnected(x, unique(c(from, to)))) stop("Not all nodes are connected by the graph.")
@@ -122,27 +151,39 @@ setMethod("resistanceBetween", "gGraph", function(x, from, to) {
   conductance <- conductance[inSet, inSet, drop = FALSE]
   laplacian <- Matrix::Diagonal(x = Matrix::rowSums(conductance)) - conductance
   
-  ## ground the last node of the set, solve for the requested nodes only ##
-  nodes <- unique(c(from, to))
-  pos <- match(match(nodes, allNodes), inSet) # positions within the set
+  ## share of the current that enters each node of the set, one column per group ##
   nSet <- length(inSet)
-  greens <- matrix(0, length(nodes), length(nodes), dimnames = list(nodes, nodes))
-  free <- pos < nSet # the grounded node keeps zeros
-  if (nSet > 1 && any(free)) {
+  nGroups <- length(groups)
+  share <- Matrix::sparseMatrix(
+    i = match(match(unlist(groups), allNodes), inSet), # positions within the set
+    j = rep(seq_len(nGroups), lengths(groups)),
+    x = rep(1 / lengths(groups), lengths(groups)),
+    dims = c(nSet, nGroups)
+  )
+
+  ## ground the last node of the set and solve for the groups ##
+  greens <- matrix(0, nGroups, nGroups)
+  if (nSet > 1) {
     keep <- seq_len(nSet - 1)
-    rhs <- Matrix::sparseMatrix(
-      i = pos[free], j = seq_len(sum(free)), x = 1,
-      dims = c(nSet - 1, sum(free))
-    )
-    cholFactor <- Matrix::Cholesky(Matrix::forceSymmetric(laplacian[keep, keep]))
-    sol <- as.matrix(Matrix::solve(cholFactor, rhs))
-    greens[free, free] <- sol[pos[free], , drop = FALSE]
+    share <- share[keep, , drop = FALSE] # the grounded node stays at 0
+    ## drop = FALSE: with two connected nodes, only one is left once the other is grounded
+    cholFactor <- Matrix::Cholesky(Matrix::forceSymmetric(laplacian[keep, keep, drop = FALSE]))
+    ## solve in blocks and keep only one value per pair of groups: the full
+    ## solution has one row per node of the graph
+    blocks <- split(seq_len(nGroups), ceiling(seq_len(nGroups) / 200))
+    for (block in blocks) {
+      sol <- Matrix::solve(cholFactor, as.matrix(share[, block, drop = FALSE]))
+      greens[, block] <- as.matrix(Matrix::crossprod(share, sol))
+    }
   }
-  res <- outer(diag(greens), diag(greens), "+") - 2 * greens
+  res <- outer(diag(greens), diag(greens), "+") - greens - t(greens)
   res[res < 0] <- 0 # rounding errors on (near) zero distances
-  
+
   ## format the result ##
-  if (identical(from, to) && length(from) > 1) {
+  dimnames(res) <- list(names(groups), names(groups))
+  if (byGroup) {
+    res <- stats::as.dist(res)
+  } else if (identical(from, to) && length(from) > 1) {
     res <- stats::as.dist(res[from, from, drop = FALSE])
   } else {
     res <- res[from, to, drop = FALSE]

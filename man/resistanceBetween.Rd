@@ -17,10 +17,13 @@ resistanceBetween(x, ...)
 
 \item{...}{Additional arguments passed to other methods (currently not used).}
 
-\item{from}{A character vector of node IDs.}
+\item{from}{A character vector of node IDs, or a list of such vectors to
+compute distances between groups of nodes (e.g. all nodes of a polygon), see
+details.}
 
 \item{to}{A character vector of node IDs. If missing, or identical to
-\code{from}, distances are computed between all pairs of nodes in \code{from}.}
+\code{from}, distances are computed between all pairs of nodes in \code{from}. Not
+used when \code{from} is a list.}
 }
 \value{
 \itemize{
@@ -30,6 +33,8 @@ a \code{\link{dist}} object of the distances between all pairs of nodes of
 method, which uses all locations of \code{x}, labelled by the row names of
 their coordinates, in the order of \code{\link[=getData]{getData()}} (locations on the same
 node are at distance 0);
+\item if \code{from} is a list, a \code{\link{dist}} object of the distances between all pairs
+of groups, labelled by the names of the list;
 \item otherwise, a \verb{length(from) x length(to)} matrix, with node IDs as row
 and column names.
 }
@@ -48,9 +53,17 @@ gGraph and gData objects.
 The distances are computed from the graph Laplacian, with one
 conductance (1 / cost) per edge. One node is grounded (its row and column
 are dropped), the remaining system is factorised once with a sparse
-Cholesky decomposition, and solved for the requested nodes only. This keeps
-the computation fast on large graphs, but the memory used grows with the
-number of nodes of the graph times the number of requested nodes.
+Cholesky decomposition, and solved for the requested nodes only, in blocks.
+This keeps the computation fast on large graphs; the memory used grows with
+the square of the number of requested nodes, not with the size of the graph.
+
+If \code{from} is a list, the current enters evenly through all nodes of one
+group and leaves evenly through all nodes of the other. The distance is the
+average resistance between the nodes of the two groups, minus half of the
+average resistance within each group. Groups can overlap, groups with the
+same nodes are at distance 0, and groups of one node give the usual
+resistance distance. The system is solved once per group and not once per
+node, so large groups are not a problem.
 
 Graphs without costs are treated as having a cost of 1 on every edge.
 Costs must be positive, finite and the same in both directions of an edge
@@ -71,7 +84,7 @@ In population genetics, the resistance distance is the basis of
 demes fitted by FEEMS (Marcus et al. 2021), whose edge weights are
 conductances (1 / cost).
 }
-\section{Functions}{
+\section{Methods (by class)}{
 \itemize{
 \item \code{resistanceBetween(gGraph)}: Method for gGraph
 
@@ -87,6 +100,9 @@ gPath2dist(dijkstraBetween(hgdp.sub)) # least-cost distance, for comparison
 
 ## between two sets of nodes of a gGraph
 resistanceBetween(worldgraph.40k, from = c("26898", "11652"), to = "24988")
+
+## between groups of nodes
+resistanceBetween(worldgraph.40k, from = list(a = c("26898", "11652"), b = "24988"))
 }
 \references{
 Klein, D. J. and Randić, M. (1993) Resistance distance. \emph{Journal
