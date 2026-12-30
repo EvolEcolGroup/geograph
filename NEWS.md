@@ -31,6 +31,11 @@
 * `setDistCosts()` has a `miles` argument; use `miles = FALSE` for costs in
   km.
 
+* `resistanceBetween()` computes resistance distances between nodes of a
+  `gGraph` or locations of a `gData`: unlike least-cost distances, they use
+  every route between two nodes. `from` can also be a list of groups of nodes,
+  e.g. all nodes of each polygon.
+
 ## Bug fixes
 
 * `makeSquareGrid()` works for grids of 100,000 nodes or more.

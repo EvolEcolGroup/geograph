@@ -42,7 +42,8 @@ Imports:
  dggridR,
  terra,
  FNN,
- ggplot2
+ ggplot2,
+ Matrix
 Suggests:
     elevatr,
     progress,

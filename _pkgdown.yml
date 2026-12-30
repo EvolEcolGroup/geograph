@@ -61,6 +61,7 @@ reference:
       - has_concept("dijkstra_methods")
       - gPath2dist
       - polygonBetween
+      - resistanceBetween
       - buffer
       - dijkstraBuffer
 
