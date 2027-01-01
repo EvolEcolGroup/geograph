@@ -1,10 +1,18 @@
 #' @title Find the minimum cost path
-#' @description This function finds the shortest path from a given 'source' node
-#'    to all other nodes connected to in the graph using Dijkstra's algorithm.
-#'    It can be applied to both gGraph and gData objects.
+#' @description This function finds the shortest path (or shortest-path
+#'    distance) from a given 'source' node to all other nodes connected to it
+#'    in the graph using Dijkstra's algorithm. It can be applied to both gGraph
+#'    and gData objects.
 #' @param x A [`gGraph`] or [`gData`] object.
 #' @param start a character string naming the 'source' node.
-#' @return A [`gPath`] object.
+#' @param res.type Character string specifying what to return: `"gPath"`
+#'   (default) returns a [`gPath`] object with full paths and step lengths;
+#'   `"dist"` skips path reconstruction and returns a named numeric vector of
+#'   distances directly, in the same form as [`gPath2dist()`].
+#' @param ... Additional arguments passed to methods (e.g. `res.type`).
+#' @return When `res.type = "gPath"`, a [`gPath`] object. When
+#'   `res.type = "dist"`, a named numeric vector of shortest-path costs named
+#'   `"start:destination"`.
 #' @details The function uses the RBGL package to compute the shortest paths. It
 #'   checks for the connectivity of the graph and handles cases where there are
 #'   duplicated paths.
@@ -23,10 +31,11 @@
 #' french <- getNodes(french.hgdp)
 #'
 #' my.path <- dijkstraFrom(hgdp.sub, french)
+#' my.dist <- dijkstraFrom(hgdp.sub, french, res.type = "dist")
 #'
 #' @family dijkstra_methods
 #' @export
-setGeneric("dijkstraFrom", function(x, start) {
+setGeneric("dijkstraFrom", function(x, start, ...) {
   standardGeneric("dijkstraFrom")
 }, signature = c("x"))
 
@@ -36,7 +45,9 @@ setGeneric("dijkstraFrom", function(x, start) {
 #####################
 #' @describeIn dijkstraFrom method for gGraph
 #' @export
-setMethod("dijkstraFrom", "gGraph", function(x, start) {
+setMethod("dijkstraFrom", "gGraph", function(x, start,
+                                             res.type = c("gPath", "dist")) {
+  res.type <- match.arg(res.type)
   ## some checks ##
   if (!is.gGraph(x)) stop("x is not a valid gGraph object")
   if (length(start) != 1) stop("start must be a single node.")
@@ -50,8 +61,12 @@ setMethod("dijkstraFrom", "gGraph", function(x, start) {
   if (length(start.set) < length(getNodes(x))) {
     warning("Not all nodes are connected to start; paths are only computed to the ", length(start.set) - 1, " nodes that are.")
   }
-  
+
   endNodes <- getNodes(x)[getNodes(x) %in% start.set & getNodes(x) != start]
+
+  if (res.type == "dist") {
+    return(.shortestDists(myGraph, start = rep(start, length(endNodes)), finish = endNodes))
+  }
 
   res <- .shortestPaths(myGraph, start = rep(start, length(endNodes)), finish = endNodes)
 
@@ -70,7 +85,9 @@ setMethod("dijkstraFrom", "gGraph", function(x, start) {
 ####################
 #' @describeIn dijkstraFrom method for gData
 #' @export
-setMethod("dijkstraFrom", "gData", function(x, start) {
+setMethod("dijkstraFrom", "gData", function(x, start,
+                                            res.type = c("gPath", "dist")) {
+  res.type <- match.arg(res.type)
   ## some checks ##
   if (!is.gData(x)) stop("x is not a valid gData object")
   if (!exists(x@gGraph.name, envir = .GlobalEnv)) stop(paste("gGraph object", x@gGraph.name, "not found."))
@@ -93,8 +110,12 @@ setMethod("dijkstraFrom", "gData", function(x, start) {
   coords <- getCoords(myGraph) # store xy for later
   myGraph <- getGraph(myGraph)
 
-  ## wrap: one path per location, in the order of the locations ##
+  ## wrap: one path (or distance) per location, in the order of the locations ##
   endNodes <- getNodes(x)
+  if (res.type == "dist") {
+    return(.shortestDists(myGraph, start = rep(start, length(endNodes)), finish = endNodes))
+  }
+
   res <- .shortestPaths(myGraph, start = rep(start, length(endNodes)), finish = endNodes)
 
   ## make it a class "gPath" (output + xy coords) ##

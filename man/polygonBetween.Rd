@@ -4,7 +4,7 @@
 \alias{polygonBetween}
 \title{Least-cost paths between two polygons}
 \usage{
-polygonBetween(g, layer, from, to, outline = TRUE)
+polygonBetween(g, layer, from, to, outline = TRUE, res.type = c("gPath", "dist"))
 }
 \arguments{
 \item{g}{\code{\link{gGraph}} object with edge costs already defined.}
@@ -19,11 +19,18 @@ membership.}
 \item{outline}{Logical. If \code{TRUE}, only outline nodes of each polygon
 (nodes with at least one neighbor outside the polygon) are used. Defaults
 to \code{TRUE}.}
+
+\item{res.type}{Character string specifying what to return: \code{"gPath"}
+(default) returns a \code{\link{gPath}} object with full paths; \code{"dist"} skips path
+reconstruction and returns the \code{from} x \code{to} matrix of shortest-path costs
+directly (same as calling \code{\link[=gPath2dist]{gPath2dist()}} on the \code{"gPath"} result).}
 }
 \value{
-A \code{\link{gPath}} object with the least-cost paths from each node of the
-first polygon to each node of the second (see \code{\link{dijkstraBetween}}); use
-\code{\link{gPath2dist}} to obtain the matrix of their costs. \code{NA} if \code{outline = TRUE} and one of the polygons has no outline node.
+When \code{res.type = "gPath"}, a \code{\link{gPath}} object with the least-cost
+paths from each node of the first polygon to each node of the second (see
+\code{\link{dijkstraBetween}}); use \code{\link{gPath2dist}} to obtain the matrix of their
+costs. When \code{res.type = "dist"}, that matrix is returned directly. Returns
+\code{NA} if \code{outline = TRUE} and one of the polygons has no outline node.
 }
 \description{
 This function computes least-cost path distances between all nodes

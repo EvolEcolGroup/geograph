@@ -180,3 +180,18 @@ test_that("polygonBetween uses the same outline nodes as the previous implementa
   expect_identical(attr(p, "nodes")$from, polygonOutlineRef(g2, nodes.pol))
   expect_false(lonely %in% attr(p, "nodes")$from)
 })
+
+test_that("polygonBetween(res.type = 'dist') matches gPath2dist(polygonBetween())", {
+  for (outl in c(TRUE, FALSE)) {
+    expect_identical(
+      polygonBetween(test.graph, layer = "name", from = "west", to = "east",
+                     outline = outl, res.type = "dist"),
+      gPath2dist(polygonBetween(test.graph, layer = "name", from = "west", to = "east",
+                                outline = outl))
+    )
+  }
+  expect_error(
+    polygonBetween(test.graph, layer = "name", from = "west", to = "east", res.type = "bad"),
+    "should be one of"
+  )
+})

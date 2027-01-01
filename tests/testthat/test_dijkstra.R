@@ -196,3 +196,81 @@ test_that("dijkstraFrom on gGraph requires a single start node", {
   max.set <- keepMaxConnectedSet(worldgraph.10k)
   expect_error(dijkstraFrom(max.set, getNodes(max.set)[1:2]), "single node")
 })
+
+test_that("dijkstraBetween(res.type = 'dist') matches gPath2dist(dijkstraBetween())", {
+  ## gData (pairwise dist)
+  hgdp.sub <- hgdp[c(24, 1, 13, 27, 1), ] # includes co-located duplicate
+  expect_identical(
+    dijkstraBetween(hgdp.sub, res.type = "dist"),
+    gPath2dist(dijkstraBetween(hgdp.sub))
+  )
+
+  ## gGraph pairwise (to missing and to == from)
+  sq <- makeSquareGrid(n.lon = 5, n.lat = 5, lon.range = c(0, 4), lat.range = c(0, 4))
+  nodes <- c("1", "7", "25", "7")
+  d.missing <- dijkstraBetween(sq, from = nodes, res.type = "dist")
+  d.same <- dijkstraBetween(sq, from = nodes, to = nodes, res.type = "dist")
+  expect_identical(d.missing, d.same)
+  expect_identical(d.same, gPath2dist(dijkstraBetween(sq, from = nodes)))
+
+  ## gGraph single self-pair (1x1 matrix; double 0 vs gPath2dist's sum(NA, na.rm=TRUE) integer 0L)
+  d.one <- dijkstraBetween(sq, from = "1", to = "1", res.type = "dist")
+  ref.one <- gPath2dist(dijkstraBetween(sq, from = "1", to = "1"))
+  expect_equal(d.one, ref.one, tolerance = 0)
+  expect_identical(dimnames(d.one), dimnames(ref.one))
+  expect_true(is.double(d.one))
+
+  ## gGraph cross (both |from| < |to| and |from| > |to|, with duplicates)
+  expect_identical(
+    dijkstraBetween(sq, from = c("1", "1", "2"), to = c("3", "4", "5", "6"), res.type = "dist"),
+    gPath2dist(dijkstraBetween(sq, from = c("1", "1", "2"), to = c("3", "4", "5", "6")))
+  )
+  expect_identical(
+    dijkstraBetween(sq, from = c("1", "2", "3", "4", "5"), to = c("20", "25"), res.type = "dist"),
+    gPath2dist(dijkstraBetween(sq, from = c("1", "2", "3", "4", "5"), to = c("20", "25")))
+  )
+
+  ## floating-point km weights via setDistCosts()
+  sq.km <- setDistCosts(sq, miles = FALSE)
+  expect_equal(
+    dijkstraBetween(sq.km, from = c("1", "7", "13", "25"), res.type = "dist"),
+    gPath2dist(dijkstraBetween(sq.km, from = c("1", "7", "13", "25"))),
+    tolerance = 1e-12
+  )
+
+  ## invalid res.type
+  expect_error(dijkstraBetween(sq, from = "1", to = "2", res.type = "bad"), "should be one of")
+  expect_error(dijkstraBetween(hgdp.sub, res.type = "bad"), "should be one of")
+})
+
+test_that("dijkstraFrom(res.type = 'dist') matches gPath2dist(dijkstraFrom())", {
+  ## gData (including start inside gData and duplicates)
+  hgdp.sub <- hgdp[c(1, 2, 1, 3, 4)]
+  expect_identical(
+    dijkstraFrom(hgdp.sub, "24988", res.type = "dist"),
+    gPath2dist(dijkstraFrom(hgdp.sub, "24988"))
+  )
+  start.in <- getNodes(hgdp.sub)[1]
+  d.in <- dijkstraFrom(hgdp.sub, start.in, res.type = "dist")
+  expect_identical(d.in, gPath2dist(dijkstraFrom(hgdp.sub, start.in)))
+  expect_identical(unname(d.in[1]), 0)
+
+  ## gGraph (connected)
+  sq <- makeSquareGrid(n.lon = 5, n.lat = 5, lon.range = c(0, 4), lat.range = c(0, 4))
+  expect_identical(
+    dijkstraFrom(sq, "1", res.type = "dist"),
+    gPath2dist(dijkstraFrom(sq, "1"))
+  )
+
+  ## gGraph (partially disconnected: emits the same warning and returns matching vector)
+  expect_warning(
+    d.disc <- dijkstraFrom(worldgraph.10k, "67", res.type = "dist"),
+    "Not all nodes are connected to start"
+  )
+  p.disc <- suppressWarnings(dijkstraFrom(worldgraph.10k, "67"))
+  expect_identical(d.disc, gPath2dist(p.disc))
+
+  ## invalid res.type
+  expect_error(dijkstraFrom(sq, "1", res.type = "bad"), "should be one of")
+  expect_error(dijkstraFrom(hgdp.sub, "24988", res.type = "bad"), "should be one of")
+})

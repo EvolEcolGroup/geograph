@@ -14,11 +14,16 @@
 #' @param outline Logical. If `TRUE`, only outline nodes of each polygon
 #'   (nodes with at least one neighbor outside the polygon) are used. Defaults
 #'   to `TRUE`.
+#' @param res.type Character string specifying what to return: `"gPath"`
+#'   (default) returns a [`gPath`] object with full paths; `"dist"` skips path
+#'   reconstruction and returns the `from` x `to` matrix of shortest-path costs
+#'   directly (same as calling [`gPath2dist()`] on the `"gPath"` result).
 #'
-#' @return A [`gPath`] object with the least-cost paths from each node of the
-#'   first polygon to each node of the second (see [`dijkstraBetween`]); use
-#'   [`gPath2dist`] to obtain the matrix of their costs. `NA` if `outline =
-#'   TRUE` and one of the polygons has no outline node.
+#' @return When `res.type = "gPath"`, a [`gPath`] object with the least-cost
+#'   paths from each node of the first polygon to each node of the second (see
+#'   [`dijkstraBetween`]); use [`gPath2dist`] to obtain the matrix of their
+#'   costs. When `res.type = "dist"`, that matrix is returned directly. Returns
+#'   `NA` if `outline = TRUE` and one of the polygons has no outline node.
 #'
 #' @details
 #' The function extracts all nodes belonging to the two specified polygons and
@@ -42,7 +47,9 @@
 #' @export
 
 
-polygonBetween <- function(g, layer, from, to, outline = TRUE) {
+polygonBetween <- function(g, layer, from, to, outline = TRUE,
+                           res.type = c("gPath", "dist")) {
+  res.type <- match.arg(res.type)
   if (!inherits(g, "gGraph")) {
     stop("g must be a gGraph object; for a gData, use dijkstraBetween() on its gGraph.")
   }
@@ -88,7 +95,6 @@ polygonBetween <- function(g, layer, from, to, outline = TRUE) {
     }
   }
   
-  # compute least-cost paths
-  paths <- dijkstraBetween(g, from = nodes.from, to = nodes.to)
-  return(paths)
+  # compute least-cost paths or distances
+  dijkstraBetween(g, from = nodes.from, to = nodes.to, res.type = res.type)
 }
