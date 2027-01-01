@@ -8,22 +8,29 @@
 \usage{
 dijkstraBetween(x, ...)
 
-\S4method{dijkstraBetween}{gGraph}(x, from, to)
+\S4method{dijkstraBetween}{gGraph}(x, from, to, res.type = c("gPath", "dist"))
 
-\S4method{dijkstraBetween}{gData}(x)
+\S4method{dijkstraBetween}{gData}(x, res.type = c("gPath", "dist"))
 }
 \arguments{
 \item{x}{A \code{\link{gGraph}} or \code{\link{gData}} object.}
 
-\item{...}{Additional arguments passed to other methods (currently not used).}
+\item{...}{Additional arguments passed to methods (e.g. \code{from}, \code{to},
+\code{res.type}).}
 
 \item{from}{A character vector of starting node IDs.}
 
 \item{to}{A character vector of ending node IDs. If missing, or identical
-to \code{from}, paths are computed between all pairs of nodes in \code{from}.}
+to \code{from}, paths or distances are computed between all pairs of nodes in
+\code{from}.}
+
+\item{res.type}{Character string specifying what to return: \code{"gPath"}
+(default) returns a \code{\link{gPath}} object with full paths and step lengths;
+\code{"dist"} skips path reconstruction and returns only the distances, in the
+same form as \code{\link[=gPath2dist]{gPath2dist()}}.}
 }
 \value{
-A \code{\link{gPath}} object:
+When \code{res.type = "gPath"}, a \code{\link{gPath}} object:
 \itemize{
 \item if \code{to} is missing or identical to \code{from} (and has more than one
 node), one path for each pair of nodes \code{from[i]}, \code{from[j]} with
@@ -34,12 +41,14 @@ for the \code{\link{gData}} method, which uses all locations of \code{x};
 }
 
 \code{\link{gPath2dist}} turns these into a \code{\link{dist}} object or a
-\verb{length(from) x length(to)} matrix, respectively.
+\verb{length(from) x length(to)} matrix, respectively. When \code{res.type = "dist"},
+that \code{\link{dist}} object or matrix is returned directly without constructing
+the paths.
 }
 \description{
-This function finds the shortest path between nodes in a graph
-using Dijkstra's algorithm. It can be applied to both gGraph and gData
-objects.
+This function finds the shortest path (or shortest-path
+distance) between nodes in a graph using Dijkstra's algorithm. It can be
+applied to both gGraph and gData objects.
 }
 \details{
 The function uses the RBGL package to compute the shortest paths. It
@@ -57,7 +66,8 @@ duplicated paths.
 ## select a few populations from the HGDP dataset
 hgdp.sub <- hgdp[getData(hgdp)$Population \%in\%
   c("French", "Balochi", "BantuKenya", "Papuan", "Pima")]
-hgdp.path <- dijkstraBetween(hgdp.sub) # compute shortest path
+hgdp.path <- dijkstraBetween(hgdp.sub) # compute shortest paths
+hgdp.dist <- dijkstraBetween(hgdp.sub, res.type = "dist") # distances only
 }
 \seealso{
 Other dijkstra_methods:

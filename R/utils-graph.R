@@ -182,3 +182,56 @@
   res
 }
 
+
+#' Shortest-path distances between pairs of nodes
+#'
+#' Computes only the shortest-path costs via `RBGL::dijkstra.sp()`, skipping
+#' path reconstruction and edge-weight extraction.
+#'
+#' @param g a `graphNEL` with nonnegative edge weights.
+#' @param start,finish character vectors of node names, of the same length:
+#'   one distance is computed for each pair `start[k]`, `finish[k]`.
+#' @param eW the edge weights, `unlist(edgeWeights(g), use.names = FALSE)`;
+#'   computed if `NULL`.
+#' @return a numeric vector named `"start:finish"`, in the order of the pairs
+#'   (duplicates kept). A node to itself has distance `0`; an unreachable
+#'   target has distance `Inf`.
+#' @noRd
+.shortestDists <- function(g, start, finish, eW = NULL) {
+  nN <- graph::nodes(g)
+  if (length(start) != length(finish)) stop("start and finish must have the same length")
+  s.idx <- match(start, nN)
+  f.idx <- match(finish, nN)
+  if (anyNA(s.idx) || anyNA(f.idx)) stop("all nodes must be in the graph")
+  if (is.null(eW)) eW <- unlist(graph::edgeWeights(g), use.names = FALSE)
+  if (any(eW < 0, na.rm = TRUE)) stop("edge weights must be nonnegative")
+
+  P <- length(start)
+  d <- numeric(P)
+  if (P > 0L) {
+    u.s <- unique(s.idx)
+    u.f <- unique(f.idx)
+    flip <- FALSE
+    if (length(u.f) < length(u.s) && !graph::isDirected(g)) {
+      N <- length(nN)
+      et <- .edgeTable(g, weights = FALSE)
+      rev.idx <- match((et$to - 1) * N + et$from, (et$from - 1) * N + et$to)
+      flip <- !anyNA(rev.idx) && identical(eW, eW[rev.idx])
+    }
+    if (flip) {
+      for (f in u.f) {
+        dist.f <- RBGL::dijkstra.sp(g, nN[f], eW)$distances
+        k <- which(f.idx == f)
+        d[k] <- unname(dist.f[s.idx[k]])
+      }
+    } else {
+      for (s in u.s) {
+        dist.s <- RBGL::dijkstra.sp(g, nN[s], eW)$distances
+        k <- which(s.idx == s)
+        d[k] <- unname(dist.s[f.idx[k]])
+      }
+    }
+  }
+  names(d) <- paste(start, finish, sep = ":")
+  d
+}

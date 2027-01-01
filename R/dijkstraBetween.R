@@ -1,13 +1,19 @@
 #' @title Find the shortest path between nodes in a graph
-#' @description This function finds the shortest path between nodes in a graph
-#'   using Dijkstra's algorithm. It can be applied to both gGraph and gData
-#'   objects.
+#' @description This function finds the shortest path (or shortest-path
+#'   distance) between nodes in a graph using Dijkstra's algorithm. It can be
+#'   applied to both gGraph and gData objects.
 #' @param x A [`gGraph`] or [`gData`] object.
 #' @param from A character vector of starting node IDs.
 #' @param to A character vector of ending node IDs. If missing, or identical
-#'   to `from`, paths are computed between all pairs of nodes in `from`.
-#' @param ... Additional arguments passed to other methods (currently not used).
-#' @return A [`gPath`] object:
+#'   to `from`, paths or distances are computed between all pairs of nodes in
+#'   `from`.
+#' @param res.type Character string specifying what to return: `"gPath"`
+#'   (default) returns a [`gPath`] object with full paths and step lengths;
+#'   `"dist"` skips path reconstruction and returns only the distances, in the
+#'   same form as [`gPath2dist()`].
+#' @param ... Additional arguments passed to methods (e.g. `from`, `to`,
+#'   `res.type`).
+#' @return When `res.type = "gPath"`, a [`gPath`] object:
 #'   - if `to` is missing or identical to `from` (and has more than one
 #'     node), one path for each pair of nodes `from[i]`, `from[j]` with
 #'     `i < j`, in the order used by [`dist`] objects; this is always the case
@@ -16,7 +22,9 @@
 #'     (`length(from) * length(to)` paths, `from` varying slowest).
 #'
 #'   [`gPath2dist`] turns these into a [`dist`] object or a
-#'   `length(from) x length(to)` matrix, respectively.
+#'   `length(from) x length(to)` matrix, respectively. When `res.type = "dist"`,
+#'   that [`dist`] object or matrix is returned directly without constructing
+#'   the paths.
 #' @details The function uses the RBGL package to compute the shortest paths. It
 #'   checks for the connectivity of the graph and handles cases where there are
 #'   duplicated paths.
@@ -24,7 +32,8 @@
 #' ## select a few populations from the HGDP dataset
 #' hgdp.sub <- hgdp[getData(hgdp)$Population %in%
 #'   c("French", "Balochi", "BantuKenya", "Papuan", "Pima")]
-#' hgdp.path <- dijkstraBetween(hgdp.sub) # compute shortest path
+#' hgdp.path <- dijkstraBetween(hgdp.sub) # compute shortest paths
+#' hgdp.dist <- dijkstraBetween(hgdp.sub, res.type = "dist") # distances only
 #' @family dijkstra_methods
 #' @export
 setGeneric("dijkstraBetween", function(x, ...) {
@@ -36,7 +45,9 @@ setGeneric("dijkstraBetween", function(x, ...) {
 #####################
 #' @export
 #' @describeIn dijkstraBetween Method for gGraph
-setMethod("dijkstraBetween", "gGraph", function(x, from, to) {
+setMethod("dijkstraBetween", "gGraph", function(x, from, to,
+                                                res.type = c("gPath", "dist")) {
+  res.type <- match.arg(res.type)
   ## some checks ##
   if (!is.gGraph(x)) stop("x is not a valid gGraph object")
   if (missing(to)) {
@@ -70,6 +81,20 @@ setMethod("dijkstraBetween", "gGraph", function(x, from, to) {
     finish <- rep(to, times = length(from))
   }
 
+  if (res.type == "dist") {
+    resDist <- .shortestDists(myGraph, start = start, finish = finish)
+    if (type == "pairwise") {
+      n <- length(from)
+      res <- stats::dist(seq_len(n))
+      res[] <- unname(resDist)
+      return(res)
+    }
+    return(matrix(unname(resDist),
+      nrow = length(from), ncol = length(to), byrow = TRUE,
+      dimnames = list(from, to)
+    ))
+  }
+
   ## wrap: one path per pair, in the requested order ##
   res <- .shortestPaths(myGraph, start = start, finish = finish)
 
@@ -92,7 +117,8 @@ setMethod("dijkstraBetween", "gGraph", function(x, from, to) {
 #####################
 #' @describeIn dijkstraBetween Method for gData
 #' @export
-setMethod("dijkstraBetween", "gData", function(x) {
+setMethod("dijkstraBetween", "gData", function(x, res.type = c("gPath", "dist")) {
+  res.type <- match.arg(res.type)
   # we transform the gData object to gGraph, extracting the nodes from the gData object.
   # The node ids are found in the @nodes.id of the gData object: in this case we
   # can call  getNodes().
@@ -107,5 +133,5 @@ setMethod("dijkstraBetween", "gData", function(x) {
   # @TODO check labels to keep
   myGraph <- get(x@gGraph.name, envir = .GlobalEnv)
   myNodes <- getNodes(x)
-  dijkstraBetween(myGraph, from = myNodes, to = myNodes)
+  dijkstraBetween(myGraph, from = myNodes, to = myNodes, res.type = res.type)
 }) # end dijkstraBetween for gData

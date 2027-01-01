@@ -28,6 +28,10 @@
 
 ## New features
 
+* `dijkstraFrom()`, `dijkstraBetween()`, and `polygonBetween()` gain a
+  `res.type` argument (`"gPath"` by default, or `"dist"` to return distances
+  directly without reconstructing paths).
+
 * `setDistCosts()` has a `miles` argument; use `miles = FALSE` for costs in
   km.
 

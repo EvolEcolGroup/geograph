@@ -6,24 +6,34 @@
 \alias{dijkstraFrom,gData-method}
 \title{Find the minimum cost path}
 \usage{
-dijkstraFrom(x, start)
+dijkstraFrom(x, start, ...)
 
-\S4method{dijkstraFrom}{gGraph}(x, start)
+\S4method{dijkstraFrom}{gGraph}(x, start, res.type = c("gPath", "dist"))
 
-\S4method{dijkstraFrom}{gData}(x, start)
+\S4method{dijkstraFrom}{gData}(x, start, res.type = c("gPath", "dist"))
 }
 \arguments{
 \item{x}{A \code{\link{gGraph}} or \code{\link{gData}} object.}
 
 \item{start}{a character string naming the 'source' node.}
+
+\item{...}{Additional arguments passed to methods (e.g. \code{res.type}).}
+
+\item{res.type}{Character string specifying what to return: \code{"gPath"}
+(default) returns a \code{\link{gPath}} object with full paths and step lengths;
+\code{"dist"} skips path reconstruction and returns a named numeric vector of
+distances directly, in the same form as \code{\link[=gPath2dist]{gPath2dist()}}.}
 }
 \value{
-A \code{\link{gPath}} object.
+When \code{res.type = "gPath"}, a \code{\link{gPath}} object. When
+\code{res.type = "dist"}, a named numeric vector of shortest-path costs named
+\code{"start:destination"}.
 }
 \description{
-This function finds the shortest path from a given 'source' node
-to all other nodes connected to in the graph using Dijkstra's algorithm.
-It can be applied to both gGraph and gData objects.
+This function finds the shortest path (or shortest-path
+distance) from a given 'source' node to all other nodes connected to it
+in the graph using Dijkstra's algorithm. It can be applied to both gGraph
+and gData objects.
 }
 \details{
 The function uses the RBGL package to compute the shortest paths. It
@@ -52,6 +62,7 @@ french.hgdp <- hgdp[getData(hgdp)$Population \%in\%
 french <- getNodes(french.hgdp)
 
 my.path <- dijkstraFrom(hgdp.sub, french)
+my.dist <- dijkstraFrom(hgdp.sub, french, res.type = "dist")
 
 }
 \seealso{
